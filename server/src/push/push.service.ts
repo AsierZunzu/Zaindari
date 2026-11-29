@@ -68,29 +68,50 @@ export class PushService implements OnModuleInit {
     return row?.value ?? '';
   }
 
+  /**
+   * Records this device's subscription and remembers that the user wants
+   * reminders. The flag is what survives: subscription rows are dropped on a
+   * 410 or moved to whoever signs in next on a shared device, and the client
+   * rebuilds them from the flag the next time this user is signed in.
+   */
   async subscribe(
     userId: string,
     endpoint: string,
     p256dh: string,
     auth: string,
   ) {
-    await this.prisma.pushSubscription.upsert({
-      where: { endpoint },
-      update: { userId, p256dh, auth },
-      create: { userId, endpoint, p256dh, auth },
-    });
+    await this.prisma.$transaction([
+      this.prisma.pushSubscription.upsert({
+        where: { endpoint },
+        update: { userId, p256dh, auth },
+        create: { userId, endpoint, p256dh, auth },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { pushEnabled: true },
+      }),
+    ]);
   }
 
   /**
+   * Stops pushes to this endpoint and records that the user switched
+   * reminders off, so no other device of theirs re-subscribes on its own.
+   *
    * Scoped to the caller: an endpoint is not a secret to anyone who has seen
    * one, so matching on it alone let any signed-in user switch off somebody
    * else's reminders. Someone else's endpoint matches nothing, and the request
    * still succeeds, so it reveals nothing about which endpoints exist.
    */
   async unsubscribe(userId: string, endpoint: string) {
-    await this.prisma.pushSubscription.deleteMany({
-      where: { endpoint, userId },
-    });
+    await this.prisma.$transaction([
+      this.prisma.pushSubscription.deleteMany({
+        where: { endpoint, userId },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { pushEnabled: false },
+      }),
+    ]);
   }
 
   async sendNotification(userId: string, payload: NotificationPayload) {

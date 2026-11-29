@@ -6,6 +6,11 @@ export interface User {
   isAdmin: boolean
   /** One of `SUPPORTED_LOCALES`; the server validates it before storing. */
   locale: string
+  /**
+   * Whether this person wants push reminders; every signed-in device follows
+   * it. Null until they first decide.
+   */
+  pushEnabled: boolean | null
 }
 
 export interface Plant {

@@ -31,5 +31,8 @@ initInstallPrompt()
 const auth = useAuthStore()
 auth.ensureInitialized().then(() => {
   app.mount('#app')
-  initPushSubscriptionSync(() => auth.user?.id)
+  initPushSubscriptionSync(
+    () => auth.user,
+    () => auth.setPushEnabled(true),
+  )
 })

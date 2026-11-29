@@ -9,6 +9,7 @@ vi.mock('../../api/auth', () => ({
     login: vi.fn(),
     register: vi.fn(),
     refreshToken: vi.fn(),
+    resumeSession: vi.fn(),
     logout: vi.fn(),
     getMe: vi.fn(),
   },
@@ -96,11 +97,40 @@ describe('auth store', () => {
       expect(localStorage.getItem('accessToken')).toBeNull()
     })
 
-    it('does nothing when there is no stored token', async () => {
+    it('stays signed out when there is no token and no session to resume', async () => {
+      vi.mocked(authApi.resumeSession).mockResolvedValue(false)
+
       const auth = useAuthStore()
       await auth.initialize()
 
+      expect(authApi.resumeSession).toHaveBeenCalled()
       expect(authApi.getMe).not.toHaveBeenCalled()
+      expect(auth.isAuthenticated).toBe(false)
+    })
+
+    it('resumes from the refresh cookie when local storage lost the token', async () => {
+      // The cookie outlives localStorage being cleared, and a sign-on finished
+      // in another window leaves only the cookie behind.
+      vi.mocked(authApi.resumeSession).mockImplementation(async () => {
+        localStorage.setItem('accessToken', 'resumed-token')
+        return true
+      })
+      vi.mocked(authApi.getMe).mockResolvedValue(mockUser as never)
+
+      const auth = useAuthStore()
+      await auth.initialize()
+
+      expect(auth.isAuthenticated).toBe(true)
+      expect(auth.accessToken).toBe('resumed-token')
+    })
+
+    it('stays signed out when resuming finds the server unreachable', async () => {
+      vi.mocked(authApi.resumeSession).mockRejectedValue(new NetworkError())
+
+      const auth = useAuthStore()
+      await auth.initialize()
+
+      expect(auth.isAuthenticated).toBe(false)
     })
 
     it('adopts a token rotated by the api client during getMe', async () => {

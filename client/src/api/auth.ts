@@ -28,6 +28,10 @@ export const authApi = {
     return api.post('/api/auth/refresh')
   },
 
+  resumeSession(): Promise<boolean> {
+    return api.resumeSession()
+  },
+
   oidcStatus(): Promise<OidcStatus> {
     return api.get('/api/auth/oidc/status')
   },

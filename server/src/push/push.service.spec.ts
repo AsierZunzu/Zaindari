@@ -31,7 +31,10 @@ describe('PushService', () => {
       findMany: ReturnType<typeof vi.fn>;
       delete: ReturnType<typeof vi.fn>;
       deleteMany: ReturnType<typeof vi.fn>;
+      upsert: ReturnType<typeof vi.fn>;
     };
+    user: { update: ReturnType<typeof vi.fn> };
+    $transaction: ReturnType<typeof vi.fn>;
   };
 
   const subscription = {
@@ -50,7 +53,10 @@ describe('PushService', () => {
         findMany: vi.fn().mockResolvedValue([subscription]),
         delete: vi.fn().mockResolvedValue({}),
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        upsert: vi.fn().mockResolvedValue({}),
       },
+      user: { update: vi.fn().mockResolvedValue({}) },
+      $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -125,5 +131,45 @@ describe('PushService', () => {
         where: { endpoint: subscription.endpoint, userId: 'user-1' },
       });
     });
+
+    it('records that the user switched reminders off', async () => {
+      await service.unsubscribe('user-1', subscription.endpoint);
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { pushEnabled: false },
+      });
+    });
+  });
+
+  describe('subscribe', () => {
+    it('stores the subscription and remembers the user wants reminders', async () => {
+      await service.subscribe('user-1', subscription.endpoint, 'key', 'auth');
+
+      expect(prisma.pushSubscription.upsert).toHaveBeenCalledWith({
+        where: { endpoint: subscription.endpoint },
+        update: { userId: 'user-1', p256dh: 'key', auth: 'auth' },
+        create: {
+          userId: 'user-1',
+          endpoint: subscription.endpoint,
+          p256dh: 'key',
+          auth: 'auth',
+        },
+      });
+      // The flag outlives the row, so the next sign-in can rebuild it.
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { pushEnabled: true },
+      });
+    });
+  });
+
+  it('keeps the setting when a dead endpoint is removed', async () => {
+    vi.mocked(webPush.sendNotification).mockRejectedValue(pushError(410));
+
+    await service.sendNotification('user-1', payload);
+
+    // The client re-registers from it at the next sign-in or boot.
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });
