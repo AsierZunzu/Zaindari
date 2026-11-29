@@ -16,7 +16,7 @@ Two **independent** npm projects — there is no root `package.json` and no work
 ```bash
 npm run start:dev              # watch mode (port 3000)
 npm run build                  # nest build → dist/
-npm run lint                   # eslint --fix (also applies prettier)
+npm run lint                   # oxlint --type-aware --fix, then prettier --write
 npm test                       # vitest run — all *.spec.ts
 npx vitest run src/tasks/tasks.service.spec.ts        # single file
 npx vitest run -t "revokes the family"               # single test by name
