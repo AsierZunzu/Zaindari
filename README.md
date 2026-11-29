@@ -139,7 +139,7 @@ needed. CI runs both suites plus `npm run lint:check` (server) and a Docker imag
 ### Other commands
 
 ```bash
-cd server && npm run lint                        # eslint --fix, applies prettier
+cd server && npm run lint                        # oxlint --fix, then prettier --write
 cd server && npx prisma migrate dev --name <desc> # author a migration
 cd client && npm run build                       # vue-tsc typecheck + vite build
 ./scripts/build.sh                               # non-Docker prod build
