@@ -33,6 +33,13 @@ model User {
   // it; a plant that sets its own time overrides both.
   notificationHour   Int @default(9) @map("notification_hour")
   notificationMinute Int @default(0) @map("notification_minute")
+  // Whether this person wants push reminders at all. Kept on the account, not
+  // inferred from PushSubscription rows: those come and go (a 410, a rotated
+  // endpoint, a sign-out wiping the device), and the client rebuilds them from
+  // this whenever it can do so without prompting. Null means "never decided"
+  // (a new or restored account), where a subscription the browser already
+  // holds is adopted rather than ignored.
+  pushEnabled  Boolean? @map("push_enabled")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

@@ -139,8 +139,30 @@ export const useAuthStore = defineStore('auth', () => {
     return 'clear'
   }
 
+  /**
+   * A missing access token is not a missing session: the refresh cookie is
+   * what actually carries it, it outlives localStorage being cleared, and a
+   * single sign-on that finished in another window of this browser left only
+   * the cookie behind. Asking costs one request; not asking is a sign-in
+   * screen in front of a session that is still alive.
+   */
+  async function resumeFromCookie() {
+    try {
+      if (!(await authApi.resumeSession())) return
+      const profile = await authApi.getMe()
+      const token = localStorage.getItem(TOKEN_KEY)
+      if (token) persistSession(token, profile)
+    } catch {
+      // Server unreachable. With no cached profile there is nothing to run
+      // offline on, so this is a signed-out boot; the next one asks again.
+    }
+  }
+
   async function initialize() {
-    if (!accessToken.value) return
+    if (!accessToken.value) {
+      await resumeFromCookie()
+      return
+    }
     try {
       const profile = await authApi.getMe()
       // getMe may have transparently rotated the token via the refresh cookie,
@@ -172,6 +194,13 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(USER_KEY, JSON.stringify(profile))
   }
 
+  /** Mirrors a reminders switch the server has just recorded on the account. */
+  function setPushEnabled(enabled: boolean) {
+    if (!user.value) return
+    user.value = { ...user.value, pushEnabled: enabled }
+    localStorage.setItem(USER_KEY, JSON.stringify(user.value))
+  }
+
   /** Runs initialize() at most once per page load; safe to await repeatedly. */
   function ensureInitialized(): Promise<void> {
     initPromise ??= initialize()
@@ -191,6 +220,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession,
     refreshToken,
     changeLocale,
+    setPushEnabled,
     initialize,
     ensureInitialized,
   }

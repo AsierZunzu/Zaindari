@@ -179,6 +179,24 @@ class ApiClient {
     return retry
   }
 
+  /**
+   * Tries to pick a session back up from the refresh cookie alone, for a boot
+   * that finds no access token: storage cleared, or a sign-on that finished in
+   * another window sharing this cookie jar. False means there is no session to
+   * resume, which for a visitor who was never signed in is the normal answer,
+   * so unlike a failed refresh mid-request it does not send anyone to the
+   * "session expired" screen. An unreachable server still throws.
+   */
+  async resumeSession(): Promise<boolean> {
+    try {
+      await this.refreshAccessToken()
+      return true
+    } catch (err) {
+      if (isSessionRejection(err)) return false
+      throw err
+    }
+  }
+
   async request<T>(method: string, url: string, body?: unknown): Promise<T> {
     return this.parse<T>(await this.fetchAuthed(method, url, body))
   }

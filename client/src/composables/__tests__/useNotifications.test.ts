@@ -40,6 +40,7 @@ describe('syncPushSubscription', () => {
   beforeEach(() => {
     vi.mocked(pushApi.getVapidKey).mockResolvedValue({ publicKey: SERVER_KEY })
     vi.mocked(pushApi.subscribe).mockResolvedValue({ ok: true })
+    vi.mocked(pushApi.unsubscribe).mockResolvedValue({ ok: true })
 
     pushManager = { getSubscription: vi.fn(), subscribe: vi.fn() }
     swListeners = []
@@ -66,21 +67,61 @@ describe('syncPushSubscription', () => {
     pushManager.getSubscription.mockResolvedValue(sub)
     const { syncPushSubscription } = await loadFresh()
 
-    await syncPushSubscription()
+    await syncPushSubscription(true)
 
     expect(pushApi.subscribe).toHaveBeenCalledWith(sub)
+    expect(pushManager.subscribe).not.toHaveBeenCalled()
     expect(sub.unsubscribe).not.toHaveBeenCalled()
   })
 
-  it('does nothing when the user never enabled notifications', async () => {
+  it('subscribes again when the account has reminders on but the device lost it', async () => {
+    // A session that ended, a cleared browser: the choice is on the account,
+    // so signing back in is enough to get reminders again.
+    const fresh = makeSubscription([1, 2, 3])
+    pushManager.getSubscription.mockResolvedValue(null)
+    pushManager.subscribe.mockResolvedValue(fresh)
+    const { syncPushSubscription } = await loadFresh()
+
+    await syncPushSubscription(true)
+
+    expect(Array.from(pushManager.subscribe.mock.calls[0][0].applicationServerKey)).toEqual([
+      1, 2, 3,
+    ])
+    expect(pushApi.subscribe).toHaveBeenCalledWith(fresh)
+  })
+
+  it('adopts a held subscription for an account that never decided', async () => {
+    const sub = makeSubscription([1, 2, 3])
+    pushManager.getSubscription.mockResolvedValue(sub)
+    const { syncPushSubscription } = await loadFresh()
+
+    await syncPushSubscription(null)
+
+    expect(pushApi.subscribe).toHaveBeenCalledWith(sub)
+  })
+
+  it('creates nothing for an account that never decided', async () => {
     pushManager.getSubscription.mockResolvedValue(null)
     const { syncPushSubscription } = await loadFresh()
 
-    await syncPushSubscription()
+    await syncPushSubscription(null)
 
     // Turning notifications on is the user's call, not the sync's.
     expect(pushManager.subscribe).not.toHaveBeenCalled()
     expect(pushApi.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('stops pushes here when the account switched reminders off', async () => {
+    const sub = makeSubscription([1, 2, 3])
+    pushManager.getSubscription.mockResolvedValue(sub)
+    const { syncPushSubscription } = await loadFresh()
+
+    await syncPushSubscription(false)
+
+    expect(pushApi.unsubscribe).toHaveBeenCalledWith(sub.endpoint)
+    expect(pushApi.subscribe).not.toHaveBeenCalled()
+    // The browser's copy may belong to whoever signs in next on this device.
+    expect(sub.unsubscribe).not.toHaveBeenCalled()
   })
 
   it('does nothing without notification permission', async () => {
@@ -88,8 +129,9 @@ describe('syncPushSubscription', () => {
     pushManager.getSubscription.mockResolvedValue(makeSubscription([1, 2, 3]))
     const { syncPushSubscription } = await loadFresh()
 
-    await syncPushSubscription()
+    await syncPushSubscription(true)
 
+    expect(pushManager.subscribe).not.toHaveBeenCalled()
     expect(pushApi.subscribe).not.toHaveBeenCalled()
   })
 
@@ -100,7 +142,7 @@ describe('syncPushSubscription', () => {
     pushManager.subscribe.mockResolvedValue(fresh)
     const { syncPushSubscription } = await loadFresh()
 
-    await syncPushSubscription()
+    await syncPushSubscription(true)
 
     // Every push to a subscription signed for the old key is refused.
     expect(stale.unsubscribe).toHaveBeenCalled()
@@ -113,17 +155,30 @@ describe('syncPushSubscription', () => {
   it('syncs on sign-in and when the service worker reports a change', async () => {
     pushManager.getSubscription.mockResolvedValue(makeSubscription([1, 2, 3]))
     const { initPushSubscriptionSync } = await loadFresh()
-    const userId = ref<string | undefined>(undefined)
+    const user = ref<{ id: string; pushEnabled: boolean | null } | null>(null)
+    const onEnabled = vi.fn()
 
-    initPushSubscriptionSync(() => userId.value)
+    initPushSubscriptionSync(() => user.value, onEnabled)
     await vi.waitFor(() => expect(swListeners).toHaveLength(1))
     expect(pushApi.subscribe).not.toHaveBeenCalled()
 
-    userId.value = 'user-1'
+    user.value = { id: 'user-1', pushEnabled: true }
     await nextTick()
     await vi.waitFor(() => expect(pushApi.subscribe).toHaveBeenCalledTimes(1))
+    // Already on: nothing to mirror into the local profile.
+    expect(onEnabled).not.toHaveBeenCalled()
 
     swListeners[0]({ data: { type: 'PUSH_SUBSCRIPTION_CHANGED' } })
     await vi.waitFor(() => expect(pushApi.subscribe).toHaveBeenCalledTimes(2))
+  })
+
+  it('records the setting when an undecided account adopts a subscription', async () => {
+    pushManager.getSubscription.mockResolvedValue(makeSubscription([1, 2, 3]))
+    const { initPushSubscriptionSync } = await loadFresh()
+    const onEnabled = vi.fn()
+
+    initPushSubscriptionSync(() => ({ id: 'user-1', pushEnabled: null }), onEnabled)
+
+    await vi.waitFor(() => expect(onEnabled).toHaveBeenCalledTimes(1))
   })
 })

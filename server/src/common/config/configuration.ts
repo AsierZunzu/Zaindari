@@ -6,9 +6,12 @@ export default () => ({
   jwt: {
     secret: process.env.JWT_SECRET ?? 'change-me-in-production',
     expiration: process.env.JWT_EXPIRATION ?? '15m',
-    // Sliding lifetime of the refresh cookie; renewed on every use.
+    // Sliding lifetime of the refresh cookie; renewed on every use. Long on
+    // purpose: a reminder app is one people may not open for weeks, and a
+    // lapsed session is a sign-in they have to notice before they get it back.
+    // Browsers cap cookies at 400 days, so going past that buys nothing.
     refreshExpirationDays: parseInt(
-      process.env.JWT_REFRESH_EXPIRATION_DAYS ?? '30',
+      process.env.JWT_REFRESH_EXPIRATION_DAYS ?? '365',
       10,
     ),
   },

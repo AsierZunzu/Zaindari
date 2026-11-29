@@ -89,11 +89,32 @@ describe('app boot', () => {
   })
 
   it('redirects to login when there is no session at all', async () => {
-    vi.stubGlobal('fetch', slowFetch(200, mockUser))
+    // No cookie either: the refresh the boot tries is turned away.
+    vi.stubGlobal('fetch', slowFetch(401, { message: 'No refresh token' }))
 
     const { router } = await boot()
 
     expect(router.currentRoute.value.name).toBe('login')
+    // A visitor who was never signed in is not told their session expired.
+    expect(window.location.search).not.toContain('expired')
+  })
+
+  it('resumes from the refresh cookie when no token is stored', async () => {
+    const authed = slowFetch(200, mockUser)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url === '/api/auth/refresh'
+          ? slowFetch(200, { accessToken: 'resumed-token' })(url, init)
+          : authed(url, init),
+      ),
+    )
+
+    const { auth, router } = await boot()
+
+    expect(auth.isAuthenticated).toBe(true)
+    expect(localStorage.getItem('accessToken')).toBe('resumed-token')
+    expect(router.currentRoute.value.name).toBe('tasks')
   })
 
   it('validates the session only once no matter how many guards run', async () => {
