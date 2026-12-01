@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { statusTone } from '../tone'
+import { statusTone, urgency } from '../tone'
 import type { Task } from '../../types'
 
 function task(status: Task['status'], daysFromNow: number): Pick<Task, 'status' | 'dueAt'> {
@@ -31,5 +31,19 @@ describe('statusTone', () => {
 
   it('always reads a completed task as done', () => {
     expect(statusTone(task('done', -3))).toBe('done')
+  })
+})
+
+describe('urgency', () => {
+  it('singles out pending tasks due today or earlier', () => {
+    expect(urgency(task('pending', -2))).toBe('overdue')
+    expect(urgency(task('pending', 0))).toBe('due')
+  })
+
+  it('leaves future, snoozed and settled tasks alone', () => {
+    expect(urgency(task('pending', 6))).toBeNull()
+    expect(urgency(task('snoozed', -3))).toBeNull()
+    expect(urgency(task('done', -1))).toBeNull()
+    expect(urgency(task('skipped', -1))).toBeNull()
   })
 })

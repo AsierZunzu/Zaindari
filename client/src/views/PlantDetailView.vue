@@ -7,6 +7,7 @@ import { tasksApi } from '../api/tasks'
 import type { PlantWithImage } from '../api/plants'
 import type { PlantImage, Task } from '../types'
 import { useApiError } from '../composables/useApiError'
+import { onTaskChanged } from '../composables/useTaskEvents'
 import AppIcon from '../components/AppIcon.vue'
 import AuthedImage from '../components/AuthedImage.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
@@ -70,6 +71,11 @@ onMounted(async () => {
 async function refreshTasks() {
   tasks.value = await tasksApi.getForPlant(plantId, { limit: 20 })
 }
+
+// Undo pressed on a toast, after the row that raised it has re-rendered away.
+onTaskChanged((task) => {
+  if (task.plantId === plantId) refreshTasks()
+})
 
 async function handleDelete() {
   try {

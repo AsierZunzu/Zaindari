@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
 import { useTasksStore } from '../stores/tasks'
+import { onTaskChanged } from '../composables/useTaskEvents'
 import type { Task } from '../types'
 import { isActive } from '../utils/agenda'
 import AppIcon from '../components/AppIcon.vue'
@@ -53,6 +54,9 @@ function onTaskUpdated(task: Task) {
   tasksStore.applyUpdate(task)
   refresh()
 }
+
+// Undo pressed on a toast, after the row that raised it has re-rendered away.
+onTaskChanged(onTaskUpdated)
 
 onMounted(refresh)
 </script>

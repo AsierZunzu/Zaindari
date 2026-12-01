@@ -3,9 +3,17 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { tasksApi } from '../api/tasks'
 import type { Task } from '../types'
+import type { Tone } from '../utils/tone'
+import type { IconName } from './icons'
+import { useApiError } from '../composables/useApiError'
+import { useTaskLabels } from '../composables/useTaskLabels'
+import { announceTaskChanged } from '../composables/useTaskEvents'
+import { showToast, type ToastAction } from '../composables/useToast'
 import AppIcon from './AppIcon.vue'
 
 const { t } = useI18n()
+const { taskType } = useTaskLabels()
+const { apiErrorMessage } = useApiError()
 
 const props = defineProps<{
   task: Task
@@ -40,14 +48,46 @@ function optionLabel(opt: SnoozeOption) {
     : t('tasks.snoozeNextScheduled')
 }
 
+/**
+ * Every action ends in a toast. On the plant page a completed task's card is
+ * replaced in place by its follow-up, so the only thing that visibly changed
+ * was the relative date — the toast is what says the click landed.
+ */
+function notify(message: string, tone: Tone, icon: IconName, action?: ToastAction) {
+  showToast({ message, tone, icon, action })
+}
+
+function fail(error: unknown) {
+  showToast({ message: apiErrorMessage(error), tone: 'overdue', icon: 'alert' })
+}
+
+/**
+ * Undo from the toast outlives this component: completing moves the task into
+ * another group, which unmounts us, so the result is announced on the task
+ * channel rather than emitted.
+ */
+async function undoFromToast(taskId: string, label: string) {
+  try {
+    announceTaskChanged(await tasksApi.undo(taskId))
+    notify(t('tasks.toastUndone', { task: label }), 'idle', 'undo')
+  } catch (e) {
+    fail(e)
+  }
+}
+
 async function completeTask() {
   if (acting.value) return
   acting.value = true
+  const label = taskType(props.task.taskType)
   try {
     const updated = await tasksApi.complete(props.task.id)
     emit('task-updated', updated)
-  } catch {
-    // error handling could be enhanced
+    notify(t('tasks.toastDone', { task: label }), 'done', 'check', {
+      label: t('tasks.undo'),
+      run: () => undoFromToast(updated.id, label),
+    })
+  } catch (e) {
+    fail(e)
   } finally {
     acting.value = false
   }
@@ -59,8 +99,9 @@ async function undoTask() {
   try {
     const updated = await tasksApi.undo(props.task.id)
     emit('task-updated', updated)
-  } catch {
-    // error handling could be enhanced
+    notify(t('tasks.toastUndone', { task: taskType(updated.taskType) }), 'idle', 'undo')
+  } catch (e) {
+    fail(e)
   } finally {
     acting.value = false
   }
@@ -69,6 +110,7 @@ async function undoTask() {
 async function snoozeTask(opt: SnoozeOption) {
   if (acting.value) return
   acting.value = true
+  const label = taskType(props.task.taskType)
   try {
     const updated =
       opt.action === 'snooze'
@@ -76,8 +118,13 @@ async function snoozeTask(opt: SnoozeOption) {
         : await tasksApi.skip(props.task.id)
     showSnooze.value = false
     emit('task-updated', updated)
-  } catch {
-    // error handling could be enhanced
+    if (opt.action === 'snooze') {
+      notify(t('tasks.toastSnoozed', { task: label, count: opt.days }, opt.days), 'due', 'clock')
+    } else {
+      notify(t('tasks.toastSkipped', { task: label }), 'idle', 'clock')
+    }
+  } catch (e) {
+    fail(e)
   } finally {
     acting.value = false
   }
