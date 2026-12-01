@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Task, TaskWithPlant } from '../types'
 import { taskTypeIcon } from '../utils/date'
-import { statusTone, TONE_BADGE } from '../utils/tone'
+import { statusTone, urgency, TONE_BADGE, URGENT_CARD, URGENT_TEXT } from '../utils/tone'
 import { useTaskLabels } from '../composables/useTaskLabels'
 import TaskActions from './TaskActions.vue'
 import AppIcon from './AppIcon.vue'
@@ -26,6 +26,9 @@ const { relativeDate, taskType, taskStatus, dueTime } = useTaskLabels()
  */
 const tone = computed(() => statusTone(props.task))
 
+/** Due today or late, and not deferred: the row stands out from the plan. */
+const urgent = computed(() => urgency(props.task))
+
 /** Done and skipped tasks are struck through and dimmed. Must stay reactive:
  *  the row is keyed by task id, so completing one updates the prop in place
  *  rather than remounting the component. */
@@ -35,7 +38,7 @@ const settled = computed(
 </script>
 
 <template>
-  <div class="card p-3" :class="settled ? 'opacity-70' : ''">
+  <div class="card p-3" :class="settled ? 'opacity-70' : urgent ? URGENT_CARD[urgent] : ''">
     <div class="flex items-start justify-between gap-3">
       <div class="flex min-w-0 items-center gap-2.5">
         <!--
@@ -86,7 +89,8 @@ const settled = computed(
               &middot; {{ task.plant.location }}</span>
           </RouterLink>
           <p class="text-xs text-ink-faint">
-            {{ dueTime(task.dueAt) }} &middot; {{ relativeDate(task.dueAt) }}
+            {{ dueTime(task.dueAt) }} &middot;
+            <span :class="urgent ? URGENT_TEXT[urgent] : ''">{{ relativeDate(task.dueAt) }}</span>
           </p>
         </div>
       </div>

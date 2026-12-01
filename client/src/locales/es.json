@@ -100,7 +100,11 @@
     "nothingScheduled": "Nada programado. Tus plantas están al día.",
     "nothingDueOnDay": "Nada pendiente este día.",
     "previousMonth": "Mes anterior",
-    "nextMonth": "Mes siguiente"
+    "nextMonth": "Mes siguiente",
+    "toastDone": "Hecho: {task}",
+    "toastUndone": "De nuevo pendiente: {task}",
+    "toastSnoozed": "Pospuesto {count} día: {task} | Pospuesto {count} días: {task}",
+    "toastSkipped": "Omitido: {task}. Ya está programado el siguiente."
   },
   "taskStatus": {
     "done": "Hecha",

@@ -100,7 +100,11 @@
     "nothingScheduled": "Ez dago ezer programatuta. Zure landareak eguneratuta daude.",
     "nothingDueOnDay": "Egun honetan ez dago ezer egiteke.",
     "previousMonth": "Aurreko hilabetea",
-    "nextMonth": "Hurrengo hilabetea"
+    "nextMonth": "Hurrengo hilabetea",
+    "toastDone": "Eginda: {task}",
+    "toastUndone": "Berriro egiteke: {task}",
+    "toastSnoozed": "Egun {count} atzeratuta: {task} | {count} egun atzeratuta: {task}",
+    "toastSkipped": "Saltatuta: {task}. Hurrengoa programatuta dago."
   },
   "taskStatus": {
     "done": "Eginda",

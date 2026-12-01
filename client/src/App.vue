@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppToast from './components/AppToast.vue'
 import BottomBar from './components/BottomBar.vue'
 import TopRail from './components/TopRail.vue'
 import { useAuthStore } from './stores/auth'
@@ -15,5 +16,6 @@ const auth = useAuthStore()
       <RouterView />
     </main>
     <BottomBar v-if="auth.isAuthenticated" />
+    <AppToast />
   </div>
 </template>

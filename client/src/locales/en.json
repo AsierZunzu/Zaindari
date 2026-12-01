@@ -100,7 +100,11 @@
     "nothingScheduled": "Nothing scheduled. Your plants are all set.",
     "nothingDueOnDay": "Nothing due on this day.",
     "previousMonth": "Previous month",
-    "nextMonth": "Next month"
+    "nextMonth": "Next month",
+    "toastDone": "{task} marked as done",
+    "toastUndone": "{task} is pending again",
+    "toastSnoozed": "{task} snoozed for {count} day | {task} snoozed for {count} days",
+    "toastSkipped": "{task} skipped. The next one is scheduled."
   },
   "taskStatus": {
     "done": "Done",
