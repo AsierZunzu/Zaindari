@@ -75,8 +75,6 @@ ENV PORT=3000
 
 EXPOSE 3000
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
-
 # Drops root to PUID:PGID (default 1000:1000) before the app starts; see the
 # script for how it treats volumes left root-owned by earlier versions.
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
