@@ -6,12 +6,12 @@
 # silently falls back to debian-openssl-1.1.x, which then fails to load in the
 # runtime stage (openssl 3.x). Every stage that generates or runs Prisma
 # derives from this one so they all agree on what they detect.
-FROM node:24-slim AS base
+FROM node:24.23.0-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Stage 1: Build client ─────────────────────────────────────────────
-FROM node:24-slim AS client-build
+FROM node:24.23.0-slim AS client-build
 WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
 # The npm cache lives in a BuildKit cache mount, not a layer: it speeds up
