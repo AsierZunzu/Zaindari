@@ -46,6 +46,11 @@ updates:
         update-types: [minor, patch]
         exclude-patterns:
           ['@nestjs/*', 'prisma', '@prisma/*', 'vitest', '@vitest/*', 'oxlint', 'oxlint-tsgolint']
+    ignore:
+      # TypeScript 7 is the Go-native compiler without the JS API that
+      # `nest build` and ts-node-style tooling load. Bump by hand.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: npm
     directory: /client
@@ -64,6 +69,12 @@ updates:
         patterns: ['tailwindcss', '@tailwindcss/*']
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 is the Go-native compiler and no longer ships lib/tsc.js or
+      # the JS API that vue-tsc wraps, so `vue-tsc -b` cannot start against it.
+      # Bump by hand once vue-tsc supports it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
