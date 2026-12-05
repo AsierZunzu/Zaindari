@@ -75,6 +75,11 @@ ENV PORT=3000
 
 EXPOSE 3000
 
+# node is the only HTTP client in the slim image. The start period covers
+# `prisma migrate deploy`, which runs before the server listens.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
 # Drops root to PUID:PGID (default 1000:1000) before the app starts; see the
 # script for how it treats volumes left root-owned by earlier versions.
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
