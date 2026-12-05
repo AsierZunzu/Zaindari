@@ -40,7 +40,7 @@
     "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "web-push": "^4.0.0",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
@@ -54,7 +54,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/multer": "^2.3.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/passport-jwt": "^4.0.2",
     "@types/sharp": "^0.32.0",
     "@types/supertest": "^7.2.1",
