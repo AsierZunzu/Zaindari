@@ -44,6 +44,22 @@ RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
 COPY server/prisma ./prisma
 COPY server/prisma.config.ts ./
 RUN npx prisma generate
+# Trim what the runtime never loads (~120 MB):
+# - @prisma/client ships a query compiler for every database (~14 MB each);
+#   keep only the one for the provider in schema.prisma.
+# - typescript (~24 MB): an optional peer of prisma and @prisma/client, so
+#   --omit=dev keeps it. Not --omit=optional, which would also drop sharp's
+#   native binaries.
+# - source maps.
+# @prisma/studio-core looks just as unused but the prisma CLI loads it on
+# startup, so `migrate deploy` fails without it.
+RUN provider=$(sed -n '/^datasource/,/^}/s/^ *provider *= *"\(.*\)".*/\1/p' prisma/schema.prisma) \
+    && [ -n "$provider" ] \
+    && for f in node_modules/@prisma/client/runtime/query_compiler_*_bg.*.*; do \
+         case "$f" in *_bg."$provider".*) ;; *) rm "$f" ;; esac; \
+       done \
+    && rm -rf node_modules/typescript \
+    && find node_modules -name '*.map' -delete
 
 # ── Stage 4: Production runtime ──────────────────────────────────────
 FROM base AS runtime
